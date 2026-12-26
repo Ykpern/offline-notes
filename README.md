@@ -1,78 +1,140 @@
 # Offline Notes
 
-Create, edit, search and delete notes using local browser storage. The app works with no network after its files are available locally.
+[![Tests](https://github.com/Ykpern/offline-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/offline-notes/actions/workflows/tests.yml)
 
-## Run
+An offline note collection benefits from simple search that remains responsive without a cloud account. This tool demonstrates local note updates and a term-based index.
 
-Open index.html directly or run `python -m http.server 8000` in this folder and visit http://localhost:8000.
+## How it works
 
-## Test
+The repository stores notes and supports updates and text search. The note report summarizes content and term frequencies. The index builds a map from tokens to note postings and counts query-term occurrences to rank matching IDs.
+
+```mermaid
+flowchart TD
+    A["Local notes and search query"]
+    B["Store and filter notes"]
+    C["Build term posting index"]
+    D["Search report and export"]
+    A --> B
+    A --> C
+    B --> D
+    C --> D
+    D --> E["Inspect or export JSON"]
+```
+
+The two branches use the same input. `inverted_note_index.js` contributes its own findings to the report assembled by `note_search_report.js`, so the results can be inspected side by side.
+
+## Getting started
+
+**Requirements:** Node.js 22 and a modern browser. The repository has no third-party package installation step.
+
+```sh
+git clone https://github.com/Ykpern/offline-notes.git
+cd offline-notes
+```
+
+Start the local preview server:
+
+```sh
+node preview_server.js 8000
+```
+
+Visit <http://127.0.0.1:8000>. Use the application controls or sample data as appropriate, select **Generate report** in the reporting panel and export the report as JSON. Generate a second report to inspect field-level changes.
+
+The reporting function can also run directly against the fixture without a browser:
+
+```sh
+node -e "const {analyze}=require('./note_search_report.js'); console.log(JSON.stringify(analyze(require('./examples/scenario.json')),null,2))"
+```
+
+## Input and sample results
+
+`notes` contains IDs, title and body; `query` is the text search input.
+
+| Field | Shape in the fixture |
+| --- | --- |
+| `notes` | array (2 items; object) |
+| `query` | string |
+
+The shipped input in `examples/scenario.json` is reproduced below.
+
+```json
+{
+  "notes": [
+    {
+      "id": "1",
+      "title": "Python",
+      "body": "python testing code"
+    },
+    {
+      "id": "2",
+      "title": "Cloud",
+      "body": "deployment"
+    }
+  ],
+  "query": "python"
+}
+```
+
+### What to look for in the report
+
+The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
+
+| Result field | Meaning | Sample result |
+| --- | --- | --- |
+| `noteCount` | Number of notes in fixture | `2` |
+| `engineeringAnalysis.indexedTerms` | Distinct indexed tokens | `5` |
+| `engineeringAnalysis.matches` | Ranked note IDs and scores | `[{"id": "1", "score": 2}]` |
+
+The `engineeringAnalysis` section comes from `inverted_note_index.js`. It uses the assumptions described in the implementation notes above.
+
+### Experiment
+
+Create two notes containing a query term with different frequencies; compare ranking in the report.
+
+## Repository map
+
+| File or directory | Responsibility |
+| --- | --- |
+| [`note_repository.js`](note_repository.js) | Store and filter notes. |
+| [`note_search_report.js`](note_search_report.js) | Parse the current scenario and assemble the primary and independent reports. |
+| [`inverted_note_index.js`](inverted_note_index.js) | Build term posting index. |
+| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
+| `index.html` / `style.css` | Browser interface and responsive styling. |
+| `report_history.js` | Bounded in-memory report snapshots and field-level diff. |
+| `preview_server.js` | Loopback preview with a static asset allowlist and health endpoint. |
+| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
+| `.github/workflows/tests.yml` | CI commands for the repository. |
+
+## Preview and report history
+
+The preview server binds to loopback and serves a fixed set of application files. `GET /api/health` provides a simple local health response. The application runs in the browser, where the reporter keeps a bounded history of up to ten snapshots in memory and computes added, removed or changed fields (including numeric deltas). The history is discarded on page reload.
+
+## Tests
+
+Core checks: Create, update, search, deduplication and missing title/body checks.
+
+The scenario and `inverted_note_index.js` tests check sample-specific behavior, the merged report and preservation of the input. The report-controller test uses a minimal DOM adapter, while the preview-server test makes real loopback HTTP requests. Report-history tests verify snapshots and field differences.
+
+A regression check from [`test_inverted_note_index.js`](test_inverted_note_index.js) pins the following sample expectations (excerpt):
+
+```javascript
+assert.equal(result.matches[0].id,"1");
+assert.equal(result.matches[0].score,2);
+```
+
+Run the same standalone test scripts configured in GitHub Actions:
 
 ```sh
 node test_note_repository.js
+node test_note_search_report.js
+node test_ui.js
+node test_inverted_note_index.js
+node test_preview_server.js
+node test_report_history.js
 ```
 
-Requires a modern browser. No dependencies, external services or account needed. Browser data may be deleted if local storage is cleared.
+## Scope and trade-offs
 
-## Design and implementation
+There is no cloud sync, encryption or semantic search. Local storage can be lost if browser data is removed.
 
-**Domain:** Local document CRUD
-
-Insert or update notes by identifier, rank latest edits first, and filter titles/body text using a case-insensitive query.
-
-## Data contract and behavior
-
-A note contains id, title and body. Content is rendered as text to avoid interpreting user markup.
-
-## Repository structure
-
-| File | Responsibility |
-|---|---|
-| note_repository.js | Core implementation and application entry point |
-| index.html / style.css | Responsive interface |
-| test_note_repository.js | Automated functional checks |
-| .github/workflows/tests.yml | GitHub Actions workflow |
-
-## Test coverage
-
-Create, update, search, deduplication and missing title/body checks.
-
-The test suite runs locally without third-party dependencies or production credentials. Continuous integration executes the same project-level test command.
-
-## Engineering trade-offs and next steps
-
-This repository is a self-contained implementation prototype. For a larger or production deployment: Add import/export, storage migrations and offline service-worker support when hosted.
-
-## Advanced reporting dashboard
-
-Rank notes by keyword frequency, identify frequent terms, produce matched snippets, and report library size.
-
-The additional report panel reads the application's current local state, processes it through an independent data analysis module, and offers an explicit JSON export. No external network requests are required by this feature.
-
-Run both test suites:
-
-    node test_note_repository.js
-    node test_note_search_report.js
-
-The advanced logic lives in note_search_report.js, the reproducible input in examples/scenario.json, and the independent verification in test_note_search_report.js.
-
-The browser-side reporting events can additionally be verified with node test_ui.js. This test exercises the report generation and export controls through a minimal DOM adapter; real browser/device compatibility still requires manual testing.
-
-## Domain-specific architecture
-
-**Token-based inverted index and term-ranked note search.** The independent `inverted_note_index.js` analysis runs on the browser's current state and on the sample fixture, with results included under `engineeringAnalysis` in the reporting panel. No external services or dependencies are needed.
-
-| Module | Responsibility |
-|---|---|
-| `note_repository.js` | Domain model and interactive application |
-| `note_search_report.js` | JSON reporting and export orchestration |
-| `inverted_note_index.js` | Token-based inverted index and term-ranked note search |
-| `test_note_repository.js`, `test_note_search_report.js` | Core and report checks |
-| `test_inverted_note_index.js` | Domain behavior, integration and input immutability |
-| `test_ui.js` | Browser report-controller verification |
-
-Run the new analysis suite with `node test_inverted_note_index.js`. The report panel exercises the same function directly in the browser.
-
-## Local preview and report comparisons
-
-Run `node preview_server.js 8000` and open http://127.0.0.1:8000. The loopback preview server serves an explicit asset allowlist and a health endpoint; it does not expose the repository directory. Report generation also maintains an in-memory, bounded history in `report_history.js`. Generate two reports to inspect added, removed and changed fields, including numerical deltas. The history is discarded on reload. `test_preview_server.js` exercises real HTTP requests and `test_report_history.js` verifies snapshot and diff behavior.
+A natural next step would be to add import/export, storage migrations and offline service-worker support when hosted.
