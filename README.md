@@ -42,3 +42,18 @@ The test suite runs locally without third-party dependencies or production crede
 ## Engineering trade-offs and next steps
 
 This repository is a self-contained implementation prototype. For a larger or production deployment: Add import/export, storage migrations and offline service-worker support when hosted.
+
+## Advanced reporting dashboard
+
+Rank notes by keyword frequency, identify frequent terms, produce matched snippets, and report library size.
+
+The additional report panel reads the application's current local state, processes it through an independent data analysis module, and offers an explicit JSON export. No external network requests are required by this feature.
+
+Run both test suites:
+
+    node test_app.js
+    node test_advanced.js
+
+The advanced logic lives in advanced.js, the reproducible input in examples/scenario.json, and the independent verification in test_advanced.js.
+
+The browser-side reporting events can additionally be verified with node test_ui.js. This test exercises the report generation and export controls through a minimal DOM adapter; real browser/device compatibility still requires manual testing.

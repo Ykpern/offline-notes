@@ -1,1 +1,11 @@
-const assert=require('node:assert/strict');const {put,search}=require('./app.js');let notes=put([],'1','Python','Testing');notes=put(notes,'2','Cloud','Deployment');assert.equal(search(notes,'python').length,1);notes=put(notes,'1','Rust','Updated');assert.equal(notes.length,2);assert.equal(search(notes,'python').length,0);assert.throws(()=>put(notes,'3','','data'));console.log('Notes tests passed');
+const assert = require("node:assert/strict");
+const { put, search } = require("./app.js");
+let notes = put([], "1", "Python", "Testing");
+notes = put(notes, "2", "Cloud", "Deployment");
+assert.equal(search(notes, "PYTHON").length, 1);
+notes = put(notes, "1", "Rust", "Updated");
+assert.equal(notes.length, 2);
+assert.equal(search(notes, "python").length, 0);
+assert.equal(search(notes, "updated")[0].id, "1");
+assert.throws(() => put(notes, "3", "", "data"));
+console.log("Note model tests passed");

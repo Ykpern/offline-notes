@@ -1,0 +1,15 @@
+{
+  "notes": [
+    {
+      "id": "1",
+      "title": "Python",
+      "body": "python testing code"
+    },
+    {
+      "id": "2",
+      "title": "Cloud",
+      "body": "deployment"
+    }
+  ],
+  "query": "python"
+}
