@@ -8,20 +8,25 @@ An offline note collection benefits from simple search that remains responsive w
 
 The repository stores notes and supports updates and text search. The note report summarizes content and term frequencies. The index builds a map from tokens to note postings and counts query-term occurrences to rank matching IDs.
 
-```mermaid
-flowchart TD
-    A["Local notes and search query"]
-    B["Store and filter notes"]
-    C["Build term posting index"]
-    D["Search report and export"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["Inspect or export JSON"]
-```
+### Inverted note index and ranked search
 
-The two branches use the same input. `inverted_note_index.js` contributes its own findings to the report assembled by `note_search_report.js`, so the results can be inspected side by side.
+The index maps tokens to note IDs with term frequencies, then computes query scores using posting lists rather than scanning the full text for each term.
+
+```mermaid
+flowchart LR
+    A["Stored note titles and bodies"] --> B["Tokenize text"]
+    B --> C["Build term to note-frequency postings"]
+    Q["Search query"] --> D["Tokenize and deduplicate terms"]
+    D --> E["Look up posting list for each query term"]
+    C --> E
+    E --> F{"Matching postings exist?"}
+    F -->|No| G["No score contribution"]
+    F -->|Yes| H["Add token frequency to matching note ID"]
+    G --> I["Collect ranked matches"]
+    H --> I
+    I --> J["Sort by score and stable ID"]
+    J --> K["Index size and search results"]
+```
 
 ## Getting started
 
